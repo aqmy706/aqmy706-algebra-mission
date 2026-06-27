@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { LEVELS, XP_PER_CORRECT, XP_BONUS_NO_HINT, QUESTIONS_PER_ROUND, buildRound } from './data/questions'
 import { sfx } from './utils/sound'
 import { loadBoard, saveScore, rankOf, formatTime, newId } from './utils/leaderboard'
+import { fetchScores, postScore } from './utils/api'
 
 // Skrin aplikasi: 'home' -> 'modes' -> 'play' -> 'end'
 export default function App() {
@@ -26,6 +27,24 @@ export default function App() {
   const [startTime, setStartTime] = useState(0)   // masa mula pusingan (ms)
   const [elapsedSec, setElapsedSec] = useState(0) // masa siap pusingan (saat)
   const [lastEntry, setLastEntry] = useState(null) // rekod terakhir disimpan
+  const [board, setBoard] = useState([])           // papan pendahulu semasa
+  const [boardSource, setBoardSource] = useState('local') // 'api' (global) | 'local'
+
+  // Muat papan pendahulu: cuba API global dulu, jika gagal guna localStorage.
+  async function refreshBoard() {
+    try {
+      const data = await fetchScores(25)
+      setBoard(data)
+      setBoardSource('api')
+    } catch {
+      setBoard(loadBoard())
+      setBoardSource('local')
+    }
+  }
+
+  useEffect(() => {
+    refreshBoard()
+  }, [])
 
   const level = LEVELS[levelIndex]
   const mode = level.modes[modeIndex]
@@ -66,6 +85,7 @@ export default function App() {
   function goHome() {
     setScreen('home')
     play('click')
+    refreshBoard()
   }
 
   function goModes() {
@@ -107,7 +127,7 @@ export default function App() {
     play('click')
   }
 
-  function nextQuestion() {
+  async function nextQuestion() {
     if (qIndex + 1 >= totalQ) {
       // Pusingan tamat — kira masa & simpan ke papan pendahulu.
       const timeSec = (Date.now() - startTime) / 1000
@@ -123,11 +143,20 @@ export default function App() {
         modeTitle: mode.title,
         modeEmoji: mode.emoji,
       }
-      saveScore(entry)
-      setLastEntry(entry)
+      saveScore(entry) // sandaran tempatan (sentiasa)
       setElapsedSec(timeSec)
       setScreen('end')
       play('win')
+
+      // Cuba simpan ke API global; jika gagal, kekal guna sandaran tempatan.
+      let saved = null
+      try {
+        saved = await postScore(entry)
+      } catch {
+        /* luar talian — abaikan */
+      }
+      setLastEntry(saved || entry)
+      await refreshBoard()
       return
     }
     setQIndex((i) => i + 1)
@@ -164,6 +193,8 @@ export default function App() {
           playerName={playerName}
           setPlayerName={setPlayerName}
           onChooseLevel={chooseLevel}
+          board={board}
+          boardSource={boardSource}
         />
       )}
 
@@ -203,6 +234,8 @@ export default function App() {
           xp={xp}
           elapsedSec={elapsedSec}
           lastEntry={lastEntry}
+          board={board}
+          boardSource={boardSource}
           onReplay={() => startMode(modeIndex)}
           onModes={goModes}
           onHome={goHome}
@@ -215,8 +248,7 @@ export default function App() {
 // =============================================================
 //  SKRIN UTAMA — Pilih Level
 // =============================================================
-function HomeScreen({ playerName, setPlayerName, onChooseLevel }) {
-  const board = loadBoard()
+function HomeScreen({ playerName, setPlayerName, onChooseLevel, board, boardSource }) {
   const nameOk = playerName.trim().length > 0
 
   return (
@@ -270,7 +302,7 @@ function HomeScreen({ playerName, setPlayerName, onChooseLevel }) {
         ))}
       </div>
 
-      <Leaderboard board={board} title="🏆 Papan Pendahulu — Top 5" />
+      <Leaderboard board={board} source={boardSource} title="🏆 Papan Pendahulu — Top 5" />
     </main>
   )
 }
@@ -278,13 +310,20 @@ function HomeScreen({ playerName, setPlayerName, onChooseLevel }) {
 // =============================================================
 //  KOMPONEN PAPAN PENDAHULU (boleh guna semula)
 // =============================================================
-function Leaderboard({ board, highlightId, title, limit = 5 }) {
+function Leaderboard({ board, highlightId, title, source, limit = 5 }) {
   const top = board.slice(0, limit)
   const medals = ['🥇', '🥈', '🥉']
 
   return (
     <div className="leaderboard">
-      <h2 className="section-label lb-title">{title}</h2>
+      <div className="lb-head">
+        <h2 className="section-label lb-title">{title}</h2>
+        {source && (
+          <span className={`lb-source ${source}`}>
+            {source === 'api' ? '🌐 Global' : '📴 Peranti ini'}
+          </span>
+        )}
+      </div>
       {top.length === 0 ? (
         <p className="lb-empty">Belum ada rekod. Jadilah juara pertama! 🚀</p>
       ) : (
@@ -430,10 +469,9 @@ function PlayScreen({
 // =============================================================
 //  SKRIN TAMAT
 // =============================================================
-function EndScreen({ level, mode, score, totalQ, xp, elapsedSec, lastEntry, onReplay, onModes, onHome }) {
+function EndScreen({ level, mode, score, totalQ, xp, elapsedSec, lastEntry, board, boardSource, onReplay, onModes, onHome }) {
   const perfect = score === totalQ
   const percent = Math.round((score / totalQ) * 100)
-  const board = loadBoard()
   const rank = lastEntry ? rankOf(board, lastEntry.id) : 0
 
   let message = 'Teruskan berlatih, kamu semakin hebat! 💪'
@@ -474,7 +512,7 @@ function EndScreen({ level, mode, score, totalQ, xp, elapsedSec, lastEntry, onRe
       {rankMsg && <p className="rank-msg">{rankMsg}</p>}
       <p className="motivation">{message}</p>
 
-      <Leaderboard board={board} highlightId={lastEntry?.id} title="🏆 Papan Pendahulu — Top 5" />
+      <Leaderboard board={board} source={boardSource} highlightId={lastEntry?.id} title="🏆 Papan Pendahulu — Top 5" />
 
       <div className="action-row">
         <button className="primary-btn" onClick={onReplay}>🔁 Main Lagi</button>

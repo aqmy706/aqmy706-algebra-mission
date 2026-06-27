@@ -536,7 +536,23 @@ body {
 
 /* --- Papan pendahulu (leaderboard) --- */
 .leaderboard { margin-top: 26px; }
-.lb-title { margin-bottom: 12px; }
+.lb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.lb-title { margin-bottom: 0; }
+.lb-source {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.lb-source.api { color: var(--accent-2); background: rgba(54, 226, 197, 0.12); border: 1px solid rgba(54, 226, 197, 0.3); }
+.lb-source.local { color: var(--muted); background: rgba(255, 255, 255, 0.06); border: 1px solid var(--card-border); }
 .lb-empty {
   text-align: center;
   color: var(--muted);
