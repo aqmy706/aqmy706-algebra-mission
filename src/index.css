@@ -495,6 +495,98 @@ body {
   80% { transform: translateX(5px); }
 }
 
+/* --- Medan nama pemain --- */
+.name-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 22px;
+}
+.name-field label {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--text);
+}
+.name-input {
+  font-size: 1.15rem;
+  font-weight: 600;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 2px solid var(--card-border);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.name-input::placeholder { color: var(--muted); }
+.name-input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(108, 140, 255, 0.22); }
+.name-hint {
+  font-size: 0.9rem;
+  color: var(--warn);
+  margin-bottom: 12px;
+}
+
+.level-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+}
+.level-btn:disabled:hover { transform: none; box-shadow: none; border-color: var(--card-border); }
+
+/* --- Papan pendahulu (leaderboard) --- */
+.leaderboard { margin-top: 26px; }
+.lb-title { margin-bottom: 12px; }
+.lb-empty {
+  text-align: center;
+  color: var(--muted);
+  padding: 18px;
+  border: 1px dashed var(--card-border);
+  border-radius: 14px;
+  font-size: 0.95rem;
+}
+.lb-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+}
+.lb-row {
+  display: grid;
+  grid-template-columns: 38px 1fr auto auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--card-border);
+}
+.lb-row.me {
+  border-color: var(--accent-2);
+  background: linear-gradient(160deg, rgba(54, 226, 197, 0.16), rgba(108, 140, 255, 0.1));
+  box-shadow: 0 0 0 2px rgba(54, 226, 197, 0.22);
+}
+.lb-rank { font-size: 1.2rem; font-weight: 800; text-align: center; }
+.lb-name {
+  font-weight: 700;
+  font-size: 1.02rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lb-level { font-size: 1.1rem; }
+.lb-time { font-weight: 700; font-size: 0.92rem; color: var(--accent-2); white-space: nowrap; }
+.lb-xp { font-size: 0.88rem; color: var(--warn); white-space: nowrap; }
+
+.rank-msg {
+  font-size: 1.1rem;
+  font-weight: 800;
+  margin: 4px 0 8px;
+  color: var(--accent-2);
+}
+
 /* --- Responsif mobile --- */
 @media (max-width: 480px) {
   .card { padding: 26px 20px; }
@@ -504,4 +596,13 @@ body {
   .action-row { flex-direction: column; }
   .primary-btn { min-width: 0; }
   .play-header { flex-wrap: wrap; }
+  .lb-row {
+    grid-template-columns: 30px 1fr auto auto;
+    gap: 8px;
+    padding: 10px 11px;
+  }
+  .lb-level { display: none; } /* jimat ruang pada skrin kecil */
+  .lb-name { font-size: 0.95rem; }
+  .lb-time { font-size: 0.85rem; }
+  .lb-xp { font-size: 0.8rem; }
 }

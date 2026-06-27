@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LEVELS, XP_PER_CORRECT, XP_BONUS_NO_HINT, QUESTIONS_PER_ROUND, buildRound } from './data/questions'
 import { sfx } from './utils/sound'
+import { loadBoard, saveScore, rankOf, formatTime, newId } from './utils/leaderboard'
 
 // Skrin aplikasi: 'home' -> 'modes' -> 'play' -> 'end'
 export default function App() {
@@ -19,6 +20,12 @@ export default function App() {
   const [showHint, setShowHint] = useState(false)
   const [answered, setAnswered] = useState(false) // sudah jawab betul soalan ini?
   const [roundQuestions, setRoundQuestions] = useState([]) // soalan rawak pusingan semasa
+
+  // Pemain & papan pendahulu (leaderboard).
+  const [playerName, setPlayerName] = useState('')
+  const [startTime, setStartTime] = useState(0)   // masa mula pusingan (ms)
+  const [elapsedSec, setElapsedSec] = useState(0) // masa siap pusingan (saat)
+  const [lastEntry, setLastEntry] = useState(null) // rekod terakhir disimpan
 
   const level = LEVELS[levelIndex]
   const mode = level.modes[modeIndex]
@@ -42,6 +49,7 @@ export default function App() {
     setQIndex(0)
     setScore(0)
     setXp(0)
+    setStartTime(Date.now()) // mula kira masa
     resetQuestion()
     setScreen('play')
     play('click')
@@ -101,6 +109,23 @@ export default function App() {
 
   function nextQuestion() {
     if (qIndex + 1 >= totalQ) {
+      // Pusingan tamat — kira masa & simpan ke papan pendahulu.
+      const timeSec = (Date.now() - startTime) / 1000
+      const entry = {
+        id: newId(),
+        name: playerName.trim() || 'Tanpa Nama',
+        score,
+        total: totalQ,
+        xp,
+        timeSec,
+        levelName: level.name,
+        levelEmoji: level.emoji,
+        modeTitle: mode.title,
+        modeEmoji: mode.emoji,
+      }
+      saveScore(entry)
+      setLastEntry(entry)
+      setElapsedSec(timeSec)
       setScreen('end')
       play('win')
       return
@@ -134,7 +159,13 @@ export default function App() {
         {soundOn ? '🔊' : '🔇'}
       </button>
 
-      {screen === 'home' && <HomeScreen onChooseLevel={chooseLevel} />}
+      {screen === 'home' && (
+        <HomeScreen
+          playerName={playerName}
+          setPlayerName={setPlayerName}
+          onChooseLevel={chooseLevel}
+        />
+      )}
 
       {screen === 'modes' && (
         <ModeScreen level={level} onStart={startMode} onHome={goHome} />
@@ -170,6 +201,8 @@ export default function App() {
           score={score}
           totalQ={totalQ}
           xp={xp}
+          elapsedSec={elapsedSec}
+          lastEntry={lastEntry}
           onReplay={() => startMode(modeIndex)}
           onModes={goModes}
           onHome={goHome}
@@ -182,7 +215,10 @@ export default function App() {
 // =============================================================
 //  SKRIN UTAMA — Pilih Level
 // =============================================================
-function HomeScreen({ onChooseLevel }) {
+function HomeScreen({ playerName, setPlayerName, onChooseLevel }) {
+  const board = loadBoard()
+  const nameOk = playerName.trim().length > 0
+
   return (
     <main className="card fade-in">
       <div className="badge-top">🚀 MISI ALGEBRA</div>
@@ -200,10 +236,29 @@ function HomeScreen({ onChooseLevel }) {
         <span className="ded-note">Selamat mencuba anak-anak Abah! 🚀</span>
       </div>
 
+      <div className="name-field">
+        <label htmlFor="playerName">👤 Nama Kamu</label>
+        <input
+          id="playerName"
+          className="name-input"
+          type="text"
+          placeholder="Tulis nama kamu di sini…"
+          value={playerName}
+          maxLength={16}
+          onChange={(e) => setPlayerName(e.target.value)}
+        />
+      </div>
+
       <h2 className="section-label">Pilih Level</h2>
+      {!nameOk && <p className="name-hint">✍️ Masukkan nama dahulu untuk mula bermain</p>}
       <div className="level-grid">
         {LEVELS.map((lv, i) => (
-          <button key={lv.id} className="level-btn" onClick={() => onChooseLevel(i)}>
+          <button
+            key={lv.id}
+            className="level-btn"
+            disabled={!nameOk}
+            onClick={() => onChooseLevel(i)}
+          >
             <span className="level-emoji">{lv.emoji}</span>
             <span className="level-info">
               <span className="level-tag">Level {i + 1}</span>
@@ -214,7 +269,41 @@ function HomeScreen({ onChooseLevel }) {
           </button>
         ))}
       </div>
+
+      <Leaderboard board={board} title="🏆 Papan Pendahulu — Top 5" />
     </main>
+  )
+}
+
+// =============================================================
+//  KOMPONEN PAPAN PENDAHULU (boleh guna semula)
+// =============================================================
+function Leaderboard({ board, highlightId, title, limit = 5 }) {
+  const top = board.slice(0, limit)
+  const medals = ['🥇', '🥈', '🥉']
+
+  return (
+    <div className="leaderboard">
+      <h2 className="section-label lb-title">{title}</h2>
+      {top.length === 0 ? (
+        <p className="lb-empty">Belum ada rekod. Jadilah juara pertama! 🚀</p>
+      ) : (
+        <ol className="lb-list">
+          {top.map((e, i) => (
+            <li
+              key={e.id}
+              className={`lb-row${e.id === highlightId ? ' me' : ''}`}
+            >
+              <span className="lb-rank">{medals[i] || i + 1}</span>
+              <span className="lb-name">{e.name}</span>
+              <span className="lb-level">{e.levelEmoji}</span>
+              <span className="lb-time">⏱ {formatTime(e.timeSec)}</span>
+              <span className="lb-xp">⚡{e.xp}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   )
 }
 
@@ -341,13 +430,21 @@ function PlayScreen({
 // =============================================================
 //  SKRIN TAMAT
 // =============================================================
-function EndScreen({ level, mode, score, totalQ, xp, onReplay, onModes, onHome }) {
+function EndScreen({ level, mode, score, totalQ, xp, elapsedSec, lastEntry, onReplay, onModes, onHome }) {
   const perfect = score === totalQ
   const percent = Math.round((score / totalQ) * 100)
+  const board = loadBoard()
+  const rank = lastEntry ? rankOf(board, lastEntry.id) : 0
 
   let message = 'Teruskan berlatih, kamu semakin hebat! 💪'
   if (perfect) message = `SEMPURNA! Kamu betul-betul ${level.name}! 🏆`
   else if (percent >= 60) message = 'Bagus! Sikit lagi untuk jadi juara! 🚀'
+
+  // Mesej kedudukan dalam papan pendahulu.
+  let rankMsg = null
+  if (rank === 1) rankMsg = '👑 Kamu #1 — Juara baru! Siapa berani cabar?'
+  else if (rank >= 2 && rank <= 5) rankMsg = `🔥 Kamu masuk Top 5 di kedudukan #${rank}!`
+  else if (rank > 5) rankMsg = `Kedudukan kamu: #${rank}. Cuba lagi untuk masuk Top 5! 💪`
 
   return (
     <main className="card fade-in end-card">
@@ -361,12 +458,12 @@ function EndScreen({ level, mode, score, totalQ, xp, onReplay, onModes, onHome }
           <span className="end-label">Markah</span>
         </div>
         <div className="end-stat">
-          <span className="big-num">⚡ {xp}</span>
-          <span className="end-label">Jumlah XP</span>
+          <span className="big-num">⏱ {formatTime(elapsedSec)}</span>
+          <span className="end-label">Masa</span>
         </div>
         <div className="end-stat">
-          <span className="big-num">{level.emoji}</span>
-          <span className="end-label">{level.name}</span>
+          <span className="big-num">⚡ {xp}</span>
+          <span className="end-label">Jumlah XP</span>
         </div>
       </div>
 
@@ -374,7 +471,10 @@ function EndScreen({ level, mode, score, totalQ, xp, onReplay, onModes, onHome }
         <div className="progress-fill" style={{ width: `${percent}%` }} />
       </div>
 
+      {rankMsg && <p className="rank-msg">{rankMsg}</p>}
       <p className="motivation">{message}</p>
+
+      <Leaderboard board={board} highlightId={lastEntry?.id} title="🏆 Papan Pendahulu — Top 5" />
 
       <div className="action-row">
         <button className="primary-btn" onClick={onReplay}>🔁 Main Lagi</button>
