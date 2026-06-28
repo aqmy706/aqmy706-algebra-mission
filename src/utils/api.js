@@ -1,25 +1,24 @@
 // =============================================================
-//  Klien API papan pendahulu global (Laravel + SQLite).
-//  Jika API gagal/tiada, game tetap berfungsi guna localStorage
-//  (lihat leaderboard.js) sebagai sandaran.
+//  Klien API papan pendahulu global (Laravel + MySQL).
 // =============================================================
 
-// ⚙️ Tukar ikut subdomain API Laravel anda (lihat algebra-api/SETUP-FORGE.md).
+// ⚙️ Subdomain API Laravel.
 export const API_BASE = 'https://skor.elhumaira.com'
 
 const TIMEOUT_MS = 6000
 
-function withTimeout(promise, ms) {
-  const ctrl = new AbortController()
-  const t = setTimeout(() => ctrl.abort(), ms)
-  return { signal: ctrl.signal, done: () => clearTimeout(t) }
+function controller() {
+  const c = new AbortController()
+  const t = setTimeout(() => c.abort(), TIMEOUT_MS)
+  return { signal: c.signal, done: () => clearTimeout(t) }
 }
 
-// Ambil Top N daripada API. Lempar ralat jika gagal (caller akan fallback).
-export async function fetchScores(limit = 5) {
-  const { signal, done } = withTimeout(null, TIMEOUT_MS)
+// Ambil senarai skor. opts: { game, period, limit }
+export async function fetchScores({ game = 'all', period = 'all', limit = 10 } = {}) {
+  const { signal, done } = controller()
   try {
-    const res = await fetch(`${API_BASE}/api/scores?limit=${limit}`, {
+    const qs = new URLSearchParams({ game, period, limit: String(limit) })
+    const res = await fetch(`${API_BASE}/api/scores?${qs.toString()}`, {
       headers: { Accept: 'application/json' },
       signal,
     })
@@ -30,24 +29,14 @@ export async function fetchScores(limit = 5) {
   }
 }
 
-// Hantar satu rekod skor ke API. Pulangkan rekod yang disimpan (ada id DB).
+// Hantar satu rekod skor. Pulangkan rekod tersimpan (ada id DB).
 export async function postScore(entry) {
-  const { signal, done } = withTimeout(null, TIMEOUT_MS)
+  const { signal, done } = controller()
   try {
     const res = await fetch(`${API_BASE}/api/scores`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        name: entry.name,
-        score: entry.score,
-        total: entry.total,
-        xp: entry.xp,
-        timeSec: entry.timeSec,
-        levelName: entry.levelName,
-        levelEmoji: entry.levelEmoji,
-        modeTitle: entry.modeTitle,
-        modeEmoji: entry.modeEmoji,
-      }),
+      body: JSON.stringify(entry),
       signal,
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)

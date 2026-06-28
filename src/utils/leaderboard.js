@@ -1,73 +1,72 @@
 // =============================================================
-//  Papan Pendahulu (Leaderboard) — simpan dalam localStorage.
-//  Tiada database; data kekal dalam pelayar peranti ini sahaja.
-//  Sesuai untuk satu skrin kelas — pelajar bergilir-gilir cabar.
+//  Sandaran papan pendahulu dalam localStorage (jika API gagal).
+//  Bentuk rekod sama dengan API: { playerName, gameType, level,
+//  score, total, xp, stars, timeSeconds, accuracyPercent, createdAt }
 // =============================================================
 
-const KEY = 'algebra_leaderboard_v1'
-const MAX_KEEP = 25 // simpan sehingga 25 rekod; biasanya papar Top 5
+const KEY = 'algebra_leaderboard_v2'
+const MAX_KEEP = 100
 
-// Susunan rank:
-//  1) markah tertinggi dahulu (biasanya semua 5/5)
-//  2) masa terpantas dahulu  ← pembeza utama
-//  3) XP tertinggi (bonus tanpa hint) sebagai pemecah seri
-function compare(a, b) {
-  if (b.score !== a.score) return b.score - a.score
-  if (a.timeSec !== b.timeSec) return a.timeSec - b.timeSec
-  return b.xp - a.xp
-}
+const compare = (a, b) =>
+  b.score - a.score || a.timeSeconds - b.timeSeconds || b.xp - a.xp
 
-export function loadBoard() {
+const newId = () => `${Date.now()}-${Math.floor(Math.random() * 100000)}`
+
+function readAll() {
   try {
     const raw = localStorage.getItem(KEY)
-    if (!raw) return []
-    const arr = JSON.parse(raw)
-    return Array.isArray(arr) ? arr.slice().sort(compare) : []
+    const arr = raw ? JSON.parse(raw) : []
+    return Array.isArray(arr) ? arr : []
   } catch {
     return []
   }
 }
 
-// Tambah satu rekod, susun semula, simpan & pulangkan papan terkini.
-export function saveScore(entry) {
-  const board = loadBoard()
-  board.push(entry)
-  board.sort(compare)
-  const trimmed = board.slice(0, MAX_KEEP)
+export function saveLocal(entry) {
+  const all = readAll()
+  const rec = { ...entry, id: newId(), createdAt: new Date().toISOString() }
+  all.push(rec)
+  all.sort(compare)
   try {
-    localStorage.setItem(KEY, JSON.stringify(trimmed))
-  } catch {
-    /* localStorage penuh/disekat — abaikan */
-  }
-  return trimmed
-}
-
-export function clearBoard() {
-  try {
-    localStorage.removeItem(KEY)
+    localStorage.setItem(KEY, JSON.stringify(all.slice(0, MAX_KEEP)))
   } catch {
     /* abaikan */
   }
+  return rec
 }
 
-// Kedudukan (1-based) sesuatu rekod dalam papan; 0 jika tiada.
-export function rankOf(board, id) {
-  const i = board.findIndex((e) => e.id === id)
-  return i === -1 ? 0 : i + 1
+function inPeriod(iso, period) {
+  if (period === 'all' || !iso) return true
+  const t = new Date(iso).getTime()
+  const d = new Date()
+  if (period === 'today') {
+    d.setHours(0, 0, 0, 0)
+    return t >= d.getTime()
+  }
+  if (period === 'week') {
+    const day = (d.getDay() + 6) % 7 // Isnin = 0
+    d.setHours(0, 0, 0, 0)
+    d.setDate(d.getDate() - day)
+    return t >= d.getTime()
+  }
+  return true
 }
 
-// Format saat -> "1m 05s" atau "42.3s"
+export function loadLocal({ game = 'all', period = 'all', limit = 10 } = {}) {
+  let arr = readAll()
+  if (game !== 'all') arr = arr.filter((e) => (e.gameType || 'algebra') === game)
+  arr = arr.filter((e) => inPeriod(e.createdAt, period))
+  arr.sort(compare)
+  return arr.slice(0, limit).map((e, i) => ({ ...e, rank: i + 1 }))
+}
+
 export function formatTime(sec) {
   if (sec == null) return '-'
-  if (sec >= 60) {
-    const m = Math.floor(sec / 60)
-    const s = Math.round(sec % 60)
+  const n = Number(sec)
+  if (n >= 60) {
+    const m = Math.floor(n / 60)
+    const s = Math.round(n % 60)
     return `${m}m ${String(s).padStart(2, '0')}s`
   }
-  return `${sec.toFixed(1)}s`
-}
-
-// Jana id unik untuk satu rekod.
-export function newId() {
-  return `${Date.now()}-${Math.floor(Math.random() * 100000)}`
+  return `${n.toFixed(1)}s`
 }

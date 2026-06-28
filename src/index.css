@@ -622,3 +622,117 @@ body {
   .lb-time { font-size: 0.85rem; }
   .lb-xp { font-size: 0.8rem; }
 }
+
+/* =============================================================
+   LAYOUT BARU — nav + halaman (multi-page)
+   ============================================================= */
+.app {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 0;
+}
+.page {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 16px 60px;
+  position: relative;
+  z-index: 1;
+}
+
+/* --- Nav bar --- */
+.nav {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 22px;
+  background: rgba(11, 17, 40, 0.72);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--card-border);
+  flex-wrap: wrap;
+}
+.nav-brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text); font-weight: 800; font-size: 1.1rem; }
+.nav-logo { font-size: 1.4rem; }
+.nav-brand-text {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.nav-links { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
+.nav-link {
+  padding: 8px 14px; border-radius: 12px; text-decoration: none;
+  font-weight: 700; font-size: 0.92rem; color: var(--muted);
+  border: 1px solid transparent; transition: all 0.15s ease;
+}
+.nav-link:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.nav-link.active {
+  color: var(--text);
+  background: linear-gradient(90deg, rgba(108, 140, 255, 0.25), rgba(54, 226, 197, 0.18));
+  border-color: var(--card-border);
+}
+.nav-right { display: flex; align-items: center; gap: 10px; }
+.nav-player {
+  font-size: 0.85rem; font-weight: 700; color: var(--accent-2);
+  background: rgba(54, 226, 197, 0.1); border: 1px solid rgba(54, 226, 197, 0.3);
+  padding: 5px 12px; border-radius: 999px; white-space: nowrap;
+}
+.nav-sound {
+  width: 38px; height: 38px; border-radius: 50%; cursor: pointer; font-size: 1.05rem;
+  border: 1px solid var(--card-border); background: rgba(255, 255, 255, 0.06); color: var(--text);
+}
+
+.card.wide { max-width: 640px; }
+
+/* --- Izzan Math: pilihan jawapan --- */
+.options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+.option-btn {
+  font-size: 1.9rem; font-weight: 800; padding: 22px 14px; border-radius: 16px;
+  border: 2px solid var(--card-border); background: rgba(0, 0, 0, 0.25); color: var(--text);
+  cursor: pointer; transition: all 0.15s ease; font-variant-numeric: tabular-nums;
+}
+.option-btn:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-3px); }
+.option-btn:disabled { cursor: default; }
+.option-btn.right { border-color: var(--good); background: rgba(47, 224, 138, 0.2); color: #bfffdd; }
+.option-btn.wrong { border-color: var(--bad); background: rgba(255, 107, 129, 0.18); color: #ffd0d8; }
+.option-btn.dim { opacity: 0.4; }
+
+.izzan-badge { color: #c4b5fd; background: rgba(139, 92, 246, 0.14); border-color: rgba(139, 92, 246, 0.35); }
+.izzan-fill { background: linear-gradient(90deg, #8b5cf6, var(--accent-2)) !important; }
+
+.stars-big { font-size: 2rem; letter-spacing: 6px; margin: 4px 0 14px; }
+
+/* --- Halaman Leaderboard: penapis --- */
+.filters { display: flex; flex-direction: column; gap: 12px; margin: 18px 0; }
+.filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.filter-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; width: 54px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip {
+  padding: 8px 14px; border-radius: 999px; cursor: pointer; font-weight: 700; font-size: 0.85rem;
+  border: 1px solid var(--card-border); background: rgba(255, 255, 255, 0.05); color: var(--muted);
+  transition: all 0.15s ease;
+}
+.chip:hover { color: var(--text); }
+.chip.on { color: #06122a; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-color: transparent; }
+.lb-foot { margin-top: 16px; font-size: 0.85rem; color: var(--muted); text-align: center; }
+
+/* --- Baris papan pendahulu (flex, sokong kolum pilihan) --- */
+.lb-row { display: flex; align-items: center; gap: 10px; grid-template-columns: none; }
+.lb-rank { flex: 0 0 30px; text-align: center; }
+.lb-name { flex: 1 1 auto; min-width: 0; }
+.lb-game, .lb-stars, .lb-time, .lb-xp { flex: 0 0 auto; }
+.lb-game { font-size: 1rem; }
+.lb-stars { font-size: 0.78rem; letter-spacing: 1px; }
+
+@media (max-width: 480px) {
+  .nav { padding: 10px 14px; gap: 10px; }
+  .nav-brand-text { display: none; }
+  .nav-links { order: 3; width: 100%; }
+  .option-btn { font-size: 1.55rem; padding: 18px 10px; }
+  .lb-stars { display: none; }
+  .filter-label { width: 100%; }
+}
+

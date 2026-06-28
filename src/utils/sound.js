@@ -10,8 +10,25 @@ function getCtx() {
   return ctx
 }
 
+// Bunyi boleh dimatikan (disimpan dalam localStorage).
+export function isMuted() {
+  try {
+    return localStorage.getItem('algebra_muted') === '1'
+  } catch {
+    return false
+  }
+}
+export function setMuted(m) {
+  try {
+    localStorage.setItem('algebra_muted', m ? '1' : '0')
+  } catch {
+    /* abaikan */
+  }
+}
+
 // Mainkan satu nada ringkas.
 function tone(freq, start, duration, type = 'sine', gain = 0.15) {
+  if (isMuted()) return
   const ac = getCtx()
   if (!ac) return
   const osc = ac.createOscillator()
